@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Какой сейчас урок?</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#151d32;--line:#2b3855;--text:#f4f7ff;--muted:#aab6d0;--accent:#6ea8fe;--green:#4ade80}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#111b35,#080c18);color:var(--text);font:16px system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh;padding:20px}
+main{max-width:760px;margin:auto}.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;margin:14px 0;box-shadow:0 10px 30px #0003}
+h1{font-size:clamp(27px,6vw,38px);margin:8px 0}h2{font-size:19px;margin:0 0 12px}.muted{color:var(--muted)}
+#clock{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.status{font-size:clamp(24px,6vw,34px);font-weight:800;margin:10px 0;color:var(--accent)}
+.status.active{color:var(--green)}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.days{display:grid;grid-template-columns:repeat(6,1fr);gap:7px}
+button,select,input{font:inherit;border-radius:10px;border:1px solid var(--line);padding:10px;background:#0d1528;color:var(--text);min-width:0;max-width:100%}input{width:100%}
+button{cursor:pointer}button.selected,.primary{background:#2457a6;border-color:#3979d8}
+.day{padding:10px 4px}.grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;align-items:center}
+.grid label{font-size:13px;color:var(--muted)}.grid input{width:100%}
+.lesson{display:grid;grid-template-columns:42px 1fr 1fr 1fr;gap:8px;align-items:center;margin:8px 0}
+.lesson .num{font-weight:700;color:var(--muted);text-align:center}
+.lesson input{width:100%}.lesson.current{background:#173b35;border:1px solid #2e8b65;border-radius:12px;padding:5px}
+.small{font-size:13px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.actions button{flex:1}.danger{border-color:#87444b;color:#ffb4b4}
+@media(max-width:480px){
+ body{padding:10px;overflow-x:hidden}
+ main{width:100%;min-width:0}
+ .card{padding:12px;min-width:0}
+ .days{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .lesson{grid-template-columns:28px minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto;column-gap:7px;row-gap:6px;min-width:0;width:100%}
+ .lesson input{width:100%;min-width:0;max-width:100%;font-size:12px;padding:7px 5px}
+ .lesson input[data-k="name"]{grid-column:2/4;grid-row:1}
+ .lesson input[data-k="start"]{grid-column:2;grid-row:2}
+ .lesson input[data-k="end"]{display:block;grid-column:3;grid-row:2}
+ .lesson-head{display:none}
+ .actions{gap:6px}.actions button{min-width:0;padding:10px 7px;font-size:13px}
+}
+</style>
+</head>
+<body>
+<main>
+  <div class="muted">Школьный помощник · работает без интернета</div>
+  <h1>Какой сейчас урок?</h1>
+  <section class="card">
+    <div id="date" class="muted"></div>
+    <div id="clock">--:--:--</div>
+    <div id="answer" class="status">Загружаю расписание…</div>
+    <div id="detail" class="muted">Укажи своё расписание ниже.</div>
+  </section>
+
+  <section class="card">
+    <h2>Расписание на день</h2>
+    <div class="days" id="days"></div>
+    <p class="muted small">Для выбранного дня укажи предмет и время начала/окончания каждого урока.</p>
+    <div class="lesson lesson-head" style="color:var(--muted);font-size:12px">
+      <span>№</span><span>Предмет</span><span>Начало</span><span class="end">Конец</span>
+    </div>
+    <div id="lessons"></div>
+    <div class="actions">
+      <button class="primary" id="save">Сохранить расписание</button>
+      <button id="reset" class="danger">Сбросить</button>
+    </div>
+    <p id="saved" class="muted small">Изменения сохраняются в этом браузере на телефоне.</p>
+  </section>
+  <p class="muted small">Подсказка: если урок уже закончился, приложение покажет перемену или следующий урок. Время берётся с телефона.</p>
+</main>
+<script>
+const dayNames=['Пн','Вт','Ср','Чт','Пт','Сб'];
+const fullDays=['Понедельник','Вторник','Среда','Четверг','Пятница','Суббота'];
+const defaults=[
+[['08:30','09:15'],['09:25','10:10'],['10:20','11:05'],['11:25','12:10'],['12:20','13:05'],['13:15','14:00'],['14:10','14:55'],['15:05','15:50']],
+[['08:30','09:15'],['09:25','10:10'],['10:20','11:05'],['11:25','12:10'],['12:20','13:05'],['13:15','14:00'],['14:10','14:55'],['15:05','15:50']],
+[['08:30','09:15'],['09:25','10:10'],['10:20','11:05'],['11:25','12:10'],['12:20','13:05'],['13:15','14:00'],['14:10','14:55'],['15:05','15:50']],
+[['08:30','09:15'],['09:25','10:10'],['10:20','11:05'],['11:25','12:10'],['12:20','13:05'],['13:15','14:00'],['14:10','14:55'],['15:05','15:50']],
+[['08:30','09:15'],['09:25','10:10'],['10:20','11:05'],['11:25','12:10'],['12:20','13:05'],['13:15','14:00'],['14:10','14:55'],['15:05','15:50']],
+[['08:30','09:15'],['09:25','10:10'],['10:20','11:05'],['11:25','12:10'],['12:20','13:05'],['13:15','14:00'],['14:10','14:55'],['15:05','15:50']]
+];
+function makeDefaultSchedule(){return Array.from({length:6},(_,d)=>defaults[d].map(t=>({name:'',start:t[0],end:t[1]})))}
+let data;
+try{data=JSON.parse(localStorage.getItem('lessonScheduleV1')||'null')}catch(_){data=null}
+if(!Array.isArray(data)||data.length!==6)data=makeDefaultSchedule();
+data=data.map((day,d)=>Array.isArray(day)?defaults[d].map((t,i)=>{const item=day[i]||{};return{name:String(item.name||''),start:/^\\d{2}:\\d{2}$/.test(item.start||'')?item.start:t[0],end:/^\\d{2}:\\d{2}$/.test(item.end||'')?item.end:t[1]}}):makeDefaultSchedule()[d]);
+let selected=new Date().getDay()===0?0:Math.min(new Date().getDay()-1,5); // Monday=0 ... Saturday=5; Sunday selects Monday
+const days=document.getElementById('days'), lessons=document.getElementById('lessons');
+function renderDays(){days.innerHTML='';dayNames.forEach((n,i)=>{let b=document.createElement('button');b.textContent=n;b.className='day'+(i===selected?' selected':'');b.onclick=()=>{selected=i;renderDays();renderLessons();update()};days.append(b)})}
+function renderLessons(){lessons.innerHTML='';data[selected].forEach((l,i)=>{let row=document.createElement('div');row.className='lesson';row.innerHTML=`<span class="num">${i+1}</span><input aria-label="Предмет ${i+1}" placeholder="Например, алгебра" value="${escapeHtml(l.name)}" data-i="${i}" data-k="name"><input type="time" aria-label="Начало урока ${i+1}" value="${l.start}" data-i="${i}" data-k="start"><input class="end" type="time" aria-label="Конец урока ${i+1}" value="${l.end}" data-i="${i}" data-k="end">`;lessons.append(row)});}
+function escapeHtml(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function syncLessonField(e){let i=e.target.dataset.i,k=e.target.dataset.k;if(i!==undefined&&k)data[selected][+i][k]=e.target.value}
+lessons.addEventListener('input',syncLessonField);lessons.addEventListener('change',syncLessonField);
+document.getElementById('save').onclick=()=>{localStorage.setItem('lessonScheduleV1',JSON.stringify(data));document.getElementById('saved').textContent='Сохранено! Расписание останется в этом браузере.';update()};
+document.getElementById('reset').onclick=()=>{if(confirm('Сбросить предметы и вернуть примерное время уроков?')){data=Array.from({length:6},(_,d)=>defaults[d].map(t=>({name:'',start:t[0],end:t[1]})));localStorage.setItem('lessonScheduleV1',JSON.stringify(data));renderLessons();update();document.getElementById('saved').textContent='Расписание сброшено.'}};
+function mins(t){if(!t)return NaN;let [h,m]=t.split(':').map(Number);return h*60+m}
+function update(){
+ const now=new Date(),dow=now.getDay(),today=dow===0?-1:dow-1;
+ document.getElementById('date').textContent=now.toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'});
+ document.getElementById('clock').textContent=now.toLocaleTimeString('ru-RU');
+ const answer=document.getElementById('answer'),detail=document.getElementById('detail');
+ answer.className='status';
+ if(today<0||today>5){answer.textContent='Сегодня уроков нет';detail.textContent='Выходной';return}
+ const list=data[today],m=now.getHours()*60+now.getMinutes();
+ let active=list.findIndex(l=>l.name&&mins(l.start)<=m&&m<mins(l.end));
+ if(active>=0){answer.className='status active';answer.textContent=`Сейчас ${active+1}-й урок`;detail.textContent=`${list[active].name} · ${list[active].start}–${list[active].end}`;return}
+ let next=list.findIndex(l=>l.name&&mins(l.start)>m);
+ if(next>=0){answer.textContent='Сейчас перемена';detail.textContent=`Следующий: ${list[next].name}, ${next+1}-й урок в ${list[next].start}`;return}
+ const has=list.some(l=>l.name);
+ answer.textContent=has?'Уроки на сегодня закончились':'Заполни расписание';
+ detail.textContent=has?'Можно отдыхать!':'Впиши предметы и точное время начала и конца уроков.';
+}
+renderDays();renderLessons();update();setInterval(update,1000);
+</script>
+</body></html>
