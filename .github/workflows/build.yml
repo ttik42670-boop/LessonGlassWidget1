@@ -111,6 +111,9 @@ jobs:
           base64 --decode project.b64 > project.zip
           mkdir project
           unzip -q project.zip -d project
+          cp app-src/index.html project/app/src/main/assets/index.html
+          cp app-src/MainActivity.java project/app/src/main/java/com/lesson/glass/MainActivity.java
+          sed -i 's/android:textSize="18sp"/android:textSize="16sp"/' project/app/src/main/res/layout/lesson_widget.xml
 
       - name: Build debug APK
         run: gradle -p project assembleDebug
